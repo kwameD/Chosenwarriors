@@ -6,8 +6,8 @@ describe("App regression", () => {
   it("keeps the expected primary page sections in order", () => {
     const expectedSectionMarkers = [
       "home",
-      "ministry-overview",
       "events",
+      "ministry-overview",
       "testimonials",
       "partner",
       "Stay connected to what God is doing",

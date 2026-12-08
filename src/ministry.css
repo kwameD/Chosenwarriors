@@ -1,0 +1,58 @@
+:root {
+  --ink: #191519;
+  --champagne: #eac493;
+  --display: Georgia, "Times New Roman", serif;
+}
+header.sticky {background:#171418;color:#fff8ef}
+header .logo-mark {display:flex;align-items:center;width:auto;gap:14px;color:var(--champagne)}
+.monogram {font:italic 33px var(--display);border-right:1px solid #796550;padding-right:12px}
+.wordmark {font:18px var(--display);color:#fff8ec}
+.wordmark small {display:block;font:10px system-ui;text-transform:uppercase;text-align:center;color:var(--champagne)}
+header .menu-panel, header .mobile-menu-enter {color:var(--ink)}
+header nav[aria-label="Primary navigation"] a[aria-current="page"] {color:var(--champagne)}
+header .menu-panel a[aria-current="page"] {color:#523763!important}
+.welcome {background:var(--ink);color:#fff8ec}
+.welcome-scene {position:relative;isolation:isolate;overflow:hidden}
+.welcome-photo {position:absolute;right:0;top:0;height:100%;width:65%;object-fit:cover;object-position:50% 20%;z-index:-2}
+.welcome-scene::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--ink) 23%,rgba(25,21,25,.96) 35%,transparent 67%)}
+.welcome-copy {padding-block:54px 46px}
+.kicker,.welcome-ministry,.pathways small {text-transform:uppercase;font-size:12px;color:var(--champagne)}
+.kicker {display:flex;align-items:center;gap:16px}
+.kicker::after {content:"";width:64px;height:1px;background:#927857}
+.welcome h1 {font:92px/.9 var(--display);margin:18px 0 10px}
+.welcome h1 em {display:block;font-style:normal;color:var(--champagne)}
+.welcome-ministry {font-size:18px}
+.welcome-intro {max-width:420px;margin:20px 0;font:italic 21px/1.45 var(--display)}
+.welcome-actions {display:flex;flex-wrap:wrap;gap:12px}
+.btn {border-radius:4px}
+.welcome-actions .btn {width:auto;height:46px;font-size:14px}
+.welcome-actions .btn-primary,header nav>a.bg-purplePrimary {background:var(--champagne);color:var(--ink)}
+.welcome-actions .btn-secondary {border:1px solid #bca78f}
+.pathways {display:grid;grid-template-columns:repeat(4,1fr);padding-block:26px;border-top:1px solid #453a40}
+.pathways a {display:flex;align-items:center;justify-content:center;gap:16px;border-right:1px solid #54444b;color:var(--champagne)}
+.pathways a:last-child {border:0}
+.pathways strong {display:block;color:#fff4e7;font:23px var(--display)}
+.pathways small {font-size:11px}
+.pathways a:hover strong {text-decoration:underline}
+.featured-gathering {background:#241f23;color:white;padding-block:32px}
+.featured-gathering .container-custom {grid-template-columns:minmax(200px,.8fr) 1.4fr;gap:40px}
+.gathering-image {height:240px;width:100%;object-fit:cover}
+.featured-gathering .text-purplePrimary {color:var(--champagne)}
+.featured-gathering p.text-black\/65 {color:#ddd3da}
+.featured-gathering .btn {margin-top:16px;height:42px}
+.section-title,.page-hero h1,main h3 {font-family:var(--display);font-weight:normal}
+.small-label {padding:0;background:transparent;box-shadow:none}
+.page-hero {background:linear-gradient(90deg,#211820ed,#21182099),url('/ministry-mountains.jpg') center/cover}
+.page-hero::before,.page-hero::after {display:none}
+@media(max-width:760px) {
+  .welcome-copy {padding-block:180px 32px}
+  .welcome-photo {width:100%;height:320px;object-position:center top}
+  .welcome-scene::before {background:linear-gradient(0deg,var(--ink) 36%,rgba(25,21,25,.85) 53%,transparent 85%)}
+  .welcome h1 {font-size:61px}
+  .welcome-intro {font-size:18px}
+  .pathways {grid-template-columns:1fr 1fr;gap:20px 0;padding-block:20px}
+  .pathways a {justify-content:flex-start;gap:10px;border:0}
+  .pathways strong {font-size:20px}
+  .featured-gathering .container-custom {grid-template-columns:1fr;gap:18px}
+  .gathering-image {height:180px}
+}

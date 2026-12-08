@@ -94,7 +94,7 @@ export const impactImages = [
 ];
 
 export const siteImages = {
-  foundationHero: "/founder-davina-bonsu.jpg",
+  foundationHero: "/ministry-outreach.jpg",
   hero: "/founder-davina-bonsu.jpg",
 };
 

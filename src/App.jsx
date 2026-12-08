@@ -176,8 +176,8 @@ function HomePage({ content }) {
   return (
     <>
       <Hero siteImageCrops={content.siteImageCrops} siteImages={content.siteImages} />
-      <MinistryOverview />
       <EventHighlight events={content.ministryEvents} featuredEventSlug={content.settings.featuredEventSlug} />
+      <MinistryOverview />
       <TestimonialPreview testimonies={content.testimonyStories} />
       <PartnerCta />
       <Newsletter />
@@ -344,9 +344,9 @@ function EventHighlight({ events, featuredEventSlug }) {
   }
 
   return (
-    <section id="events" className="section bg-softBg fade-section">
+    <section id="events" className="featured-gathering">
       <div className="container-custom grid items-center gap-10 lg:grid-cols-2">
-        <OptimizedImage src={event.image} alt={event.title} className="h-[420px] w-full rounded-lg object-cover shadow-soft" style={getCropStyle(event)} width="640" height="420" />
+        <OptimizedImage src={event.image === "/founder-davina-bonsu.jpg" ? "/ministry-gathering.jpg" : event.image} alt="" className="gathering-image" style={getCropStyle(event)} width="640" height="420" />
         <div>
           <p className="small-label text-purplePrimary">Event Highlight</p>
           <h2 className="section-title mt-4">{event.title}</h2>

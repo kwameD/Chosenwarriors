@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, Menu, X } from "lucide-react";
-import { logoImage, ministryName, navigationItems } from "../../config/siteConfig";
+import { ministryName, navigationItems } from "../../config/siteConfig";
 
 export function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -24,7 +24,8 @@ export function Navbar() {
     <header className="sticky top-0 z-50 border-b border-black/5 bg-white/95 shadow-[0_8px_30px_rgba(26,26,26,0.04)] backdrop-blur transition-shadow duration-300">
       <nav className="container-custom flex h-20 items-center justify-between" aria-label="Primary navigation">
         <a href="#home" className="logo-mark" aria-label={`${ministryName} home`}>
-          <img src={logoImage} alt="" className="h-12 w-auto" />
+          <span className="monogram" aria-hidden="true">CW</span>
+          <span className="wordmark">Chosen Warriors<small>Ministry</small></span>
         </a>
 
         <NavigationLinks activeHash={activeHash} className="hidden items-center gap-2 text-[15px] font-semibold lg:flex" />
