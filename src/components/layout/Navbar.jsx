@@ -1,168 +1,91 @@
-import { useEffect, useState } from "react";
-import { ChevronDown, Menu, X } from "lucide-react";
-import { ministryName, navigationItems } from "../../config/siteConfig";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUpRight, ChevronDown, Menu, X } from "lucide-react";
+import { navigationItems } from "../../config/siteConfig";
 
-export function Navbar() {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [hasAcceptedCookies, setHasAcceptedCookies] = useState(() => document.cookie.includes("cw_cookie_consent=accepted"));
-  const [activeHash, setActiveHash] = useState(() => window.location.hash || "#home");
+export function Brand() {
+  return (
+    <a className="brand" href="#home" aria-label="Chosen Warriors Ministry home">
+      <span className="monogram" aria-hidden="true">C<span>W</span></span>
+      <span className="wordmark">Chosen Warriors<small>M I N I S T R Y</small></span>
+    </a>
+  );
+}
+
+export function Navbar({ route = "home" }) {
+  const [mobile, setMobile] = useState(false);
+  const [dropdown, setDropdown] = useState("");
+  const [scrolled, setScrolled] = useState(false);
+  const toggle = useRef(null);
+  const header = useRef(null);
+
+  function closeMenus() {
+    setMobile(false);
+    setDropdown("");
+  }
 
   useEffect(() => {
-    const syncHash = () => setActiveHash(window.location.hash || "#home");
-
-    window.addEventListener("hashchange", syncHash);
-    return () => window.removeEventListener("hashchange", syncHash);
+    const scroll = () => setScrolled(window.scrollY > 30);
+    const outside = (event) => {
+      if (!header.current?.contains(event.target)) closeMenus();
+    };
+    scroll();
+    window.addEventListener("scroll", scroll, { passive: true });
+    document.addEventListener("pointerdown", outside);
+    window.addEventListener("hashchange", closeMenus);
+    return () => {
+      window.removeEventListener("scroll", scroll);
+      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("hashchange", closeMenus);
+    };
   }, []);
 
-  const closeMenu = () => setIsMenuOpen(false);
-  const acceptCookies = () => {
-    document.cookie = "cw_cookie_consent=accepted; max-age=31536000; path=/; SameSite=Lax";
-    setHasAcceptedCookies(true);
-  };
-
   return (
-    <header className="sticky top-0 z-50 border-b border-black/5 bg-white/95 shadow-[0_8px_30px_rgba(26,26,26,0.04)] backdrop-blur transition-shadow duration-300">
-      <nav className="container-custom flex h-20 items-center justify-between" aria-label="Primary navigation">
-        <a href="#home" className="logo-mark" aria-label={`${ministryName} home`}>
-          <span className="monogram" aria-hidden="true">CW</span>
-          <span className="wordmark">Chosen Warriors<small>Ministry</small></span>
-        </a>
-
-        <NavigationLinks activeHash={activeHash} className="hidden items-center gap-2 text-[15px] font-semibold lg:flex" />
-
-        <a href="#contact" className="hidden h-11 items-center rounded-lg bg-purplePrimary px-5 text-sm font-semibold text-white transition duration-300 hover:-translate-y-0.5 hover:bg-purpleHover hover:shadow-lg hover:shadow-purplePrimary/20 md:inline-flex">
-          Join Us
-        </a>
-
-        <button
-          className="grid h-11 w-11 place-items-center rounded-lg border border-black/10 transition hover:-translate-y-0.5 hover:border-purplePrimary hover:text-purplePrimary lg:hidden"
-          onClick={() => setIsMenuOpen((current) => !current)}
-          aria-label="Toggle menu"
-          aria-expanded={isMenuOpen}
-        >
-          {isMenuOpen ? <X /> : <Menu />}
-        </button>
-      </nav>
-
-      {isMenuOpen && (
-        <nav className="mobile-menu-enter border-t border-black/5 bg-white px-5 pb-6 pt-3 shadow-soft lg:hidden" aria-label="Mobile navigation">
-          <MobileNavigationLinks activeHash={activeHash} onNavigate={closeMenu} />
-        </nav>
-      )}
-
-      {!hasAcceptedCookies && (
-        <div className="border-t border-black/10 bg-black text-white">
-          <div className="container-custom flex flex-col gap-3 py-3 text-[13px] leading-6 sm:flex-row sm:items-center sm:justify-between">
-            <p>We use cookies to remember site preferences and improve the Chosen Warriors experience.</p>
-            <button type="button" className="h-9 rounded-lg bg-white px-4 text-sm font-bold text-black transition hover:bg-white/85" onClick={acceptCookies}>
-              Accept
-            </button>
-          </div>
-        </div>
-      )}
-    </header>
-  );
-}
-
-function MobileNavigationLinks({ activeHash, onNavigate }) {
-  return (
-    <div className="grid gap-2">
-      {navigationItems.map((item) => {
-        const isActive = item.href === activeHash || item.children?.some((child) => child.href === activeHash);
-
-        return (
-          <div key={item.href} className="grid gap-1">
-            <a
-              href={item.href}
-              onClick={onNavigate}
-              className={`rounded-lg px-3 py-3 font-semibold transition hover:bg-softBg hover:text-purplePrimary ${isActive ? "bg-purplePrimary/10 text-purplePrimary" : ""}`}
-              aria-current={item.href === activeHash ? "page" : undefined}
-            >
-              {item.label}
-            </a>
-            {item.children?.length && (
-              <div className="grid gap-1 pl-4">
-                {item.children.map((child) => (
-                  <a
-                    key={child.href}
-                    href={child.href}
-                    onClick={onNavigate}
-                    className={`rounded-lg px-3 py-2 text-sm font-medium text-black/70 transition hover:bg-softBg hover:text-purplePrimary ${child.href === activeHash ? "bg-purplePrimary/10 text-purplePrimary" : ""}`}
-                    aria-current={child.href === activeHash ? "page" : undefined}
-                  >
-                    {child.label}
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function NavigationLinks({ activeHash, className, linkClassName = "rounded-lg px-3 py-2 transition hover:bg-softBg hover:text-purplePrimary", onNavigate }) {
-  return (
-    <div className={className}>
-      {navigationItems.map((item) => {
-        const isActive = item.href === activeHash || item.children?.some((child) => child.href === activeHash);
-
-        if (item.children?.length) {
-          return (
-            <div key={item.href} className="group relative">
-              <a
-                href={item.href}
-                onClick={onNavigate}
-                className={`${linkClassName} inline-flex w-full items-center justify-between gap-1 ${isActive ? "bg-purplePrimary/10 text-purplePrimary" : ""}`}
-                aria-current={isActive ? "page" : undefined}
-              >
-                {item.label}
-                <ChevronDown size={16} className="transition group-hover:rotate-180" />
-              </a>
-              <div className="menu-panel left-0 top-full hidden min-w-[210px] pt-2 group-hover:absolute group-hover:grid group-focus-within:absolute group-focus-within:grid">
-                <div className="grid rounded-lg border border-black/5 bg-white p-2 shadow-soft">
-                  {item.children.map((child) => (
-                    <a
-                      key={child.href}
-                      href={child.href}
-                      onClick={onNavigate}
-                      className={`rounded-md px-3 py-2 text-sm transition hover:bg-softBg hover:text-purplePrimary ${child.href === activeHash ? "bg-purplePrimary/10 text-purplePrimary" : ""}`}
-                      aria-current={child.href === activeHash ? "page" : undefined}
-                    >
-                      {child.label}
-                    </a>
-                  ))}
-                </div>
-              </div>
-              <div className="grid pl-4 lg:hidden">
-                {item.children.map((child) => (
-                  <a
-                    key={child.href}
-                    href={child.href}
-                    onClick={onNavigate}
-                    className={`rounded-lg px-3 py-2 text-sm font-medium text-black/70 hover:bg-softBg hover:text-purplePrimary ${child.href === activeHash ? "bg-purplePrimary/10 text-purplePrimary" : ""}`}
-                  >
-                    {child.label}
-                  </a>
-                ))}
-              </div>
-            </div>
-          );
+    <header ref={header} className={"masthead" + (mobile || scrolled ? " solid" : "")}
+      onClick={(event) => { if (event.target.closest("a")) closeMenus(); }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          if (mobile) toggle.current.focus();
+          else header.current.querySelector('[aria-expanded="true"]')?.focus();
+          closeMenus();
         }
-
-        return (
-          <a
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            className={`${linkClassName} ${isActive ? "bg-purplePrimary/10 text-purplePrimary" : ""}`}
-            aria-current={isActive ? "page" : undefined}
-          >
-            {item.label}
-          </a>
-        );
-      })}
-    </div>
+      }}>
+      <div className="nav-inner">
+        <Brand />
+        <nav className="desktop-links" aria-label="Primary navigation">
+          {navigationItems.map(({ label, href, children }) => {
+            const current = "#" + route === href || children?.some((child) => child.href === "#" + route);
+            return (
+              <div className="nav-item" key={href}
+                onMouseEnter={() => { if (children) setDropdown(label); }} onMouseLeave={() => setDropdown("")}
+                onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDropdown(""); }}>
+                <a className={current ? "active" : ""} aria-current={current ? "page" : undefined} href={href}>{label}</a>
+                {children && <>
+                  <button type="button" aria-label={label + " menu"} aria-expanded={dropdown === label}
+                    onClick={(event) => setDropdown(dropdown === label && !event.detail ? "" : label)}>
+                    <ChevronDown size={14} />
+                  </button>
+                  <div className={"submenu" + (dropdown === label ? " open" : "")}>
+                    {children.map((item) => <a key={item.href} href={item.href}>{item.label}</a>)}
+                  </div>
+                </>}
+              </div>
+            );
+          })}
+        </nav>
+        <a href="#contact" className="nav-action">Join Us <ArrowUpRight size={17} /></a>
+        <button className="menu-toggle" ref={toggle} aria-label="Toggle menu" aria-expanded={mobile} onClick={() => setMobile(!mobile)}>
+          {mobile ? <X /> : <Menu />}
+        </button>
+      </div>
+      {mobile && <nav aria-label="Mobile navigation" className="mobile-links">
+        {navigationItems.map(({ href, label, children }) => (
+          <div key={href}>
+            <a href={href}>{label}</a>
+            {children?.map((item) => <a className="child" key={item.href} href={item.href}>{item.label}</a>)}
+          </div>
+        ))}
+        <a href="#give">Give &amp; Partner</a>
+      </nav>}
+    </header>
   );
 }

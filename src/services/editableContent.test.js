@@ -72,4 +72,12 @@ describe("editableContent admin persistence", () => {
     expect(normalizedContent.ministryEvents).toEqual([]);
     expect(normalizedContent.settings.featuredEventSlug).toBe("");
   });
+
+  it("preserves the existing About photo when introducing the welcome image", () => {
+    const saved = saveEditableContent({ siteImages: { hero: "/bible.jpg" } });
+    expect(saved.siteImages.hero).toBe("/bible.jpg");
+    expect(saved.siteImages.welcome).toBe("/worship-service.jpg");
+    const edited = saveEditableContent({ ...saved, siteImages: { ...saved.siteImages, welcome: "/welcome.jpg" } });
+    expect(edited.siteImages.welcome).toBe("/welcome.jpg");
+  });
 });

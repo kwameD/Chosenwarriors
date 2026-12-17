@@ -3,9 +3,9 @@ import { HeartHandshake } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { SectionHeader } from "../components/ui/SectionHeader";
 import { sendPrayerEmail } from "../services/ministryEmailApi";
-import { submitPrayerRequest } from "../services/platformStore";
 
 export function Prayer() {
+  const [anonymous, setAnonymous] = useState(false);
   const [status, setStatus] = useState("");
   const [isSending, setIsSending] = useState(false);
 
@@ -21,13 +21,14 @@ export function Prayer() {
       confidential: formData.get("confidential") === "on",
     };
 
-    submitPrayerRequest(request);
+    setStatus("");
     setIsSending(true);
 
     try {
       await sendPrayerEmail(request);
-      setStatus("Thank you. Your prayer request has been received and emailed to chosenwarriorsofficial@gmail.com.");
+      setStatus("Thank you. Your prayer request has been received.");
       form.reset();
+      setAnonymous(false);
     } catch (error) {
       setStatus(error.message);
     } finally {
@@ -39,16 +40,15 @@ export function Prayer() {
     <section id="prayer" className="section bg-white fade-section">
       <div className="container-custom">
         <SectionHeader
-          eyebrow="Prayer Page"
           title="We will stand in prayer with you."
           subtitle="Share your request with care and clarity. It will be sent directly to the ministry team."
         />
         <form className="form-card mx-auto w-full max-w-[600px]" aria-label="Prayer request form" onSubmit={handleSubmit}>
-          <input className="form-field" name="name" placeholder="Name (optional)" aria-label="Name" autoComplete="name" />
-          <input className="form-field" name="email" placeholder="Email (optional)" aria-label="Email" autoComplete="email" type="email" />
+          <input disabled={anonymous} className="form-field" name="name" placeholder="Name (optional)" aria-label="Name" autoComplete="name" />
+          <input disabled={anonymous} className="form-field" name="email" placeholder="Email (optional)" aria-label="Email" autoComplete="email" type="email" />
           <textarea className="form-field h-[160px] resize-none py-4" name="message" placeholder="Prayer request" aria-label="Prayer request" required />
           <label className="flex items-center gap-3 text-[14px] text-black/65">
-            <input type="checkbox" name="anonymous" className="h-4 w-4 rounded border-black/20 text-purplePrimary" />
+            <input type="checkbox" name="anonymous" checked={anonymous} onChange={(event) => setAnonymous(event.target.checked)} className="h-4 w-4 rounded border-black/20 text-purplePrimary" />
             Submit anonymously
           </label>
           <label className="flex items-center gap-3 text-[14px] text-black/65">

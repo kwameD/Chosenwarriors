@@ -10,124 +10,126 @@ import {
   saveContactMessage,
   savePrayerRequest,
   saveSiteContent,
+  saveSubscriber,
 } from "./database.js";
-import { socialLinks } from "../src/config/siteConfig.js";
-import { ministryEvents, siteImages } from "../src/content/siteContent.js";
+import { mkdir, writeFile } from "node:fs/promises";
+import { validateContent, imageExtension, submission, notification, InputError } from "../infra/lambda/email-handler/validation.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, "..");
 const isProduction = process.env.NODE_ENV === "production";
 const port = Number(process.env.PORT || 4173);
 const ministryEmail = process.env.MINISTRY_EMAIL || "chosenwarriorsofficial@gmail.com";
-const defaultContent = {
-  siteImages,
-  ministryEvents,
-  settings: {
-    featuredEventSlug: "revival-night",
-    whatsapp: socialLinks.whatsapp,
-    zoom: socialLinks.zoom,
-    instagram: socialLinks.instagram,
-    tiktok: socialLinks.tiktok,
-    youtube: socialLinks.youtube,
-  },
-};
-const adminSessions = new Set();
-
+const uploads = resolve(dirname(process.env.DATABASE_PATH || "data/chosen-warriors.sqlite"), "uploads");
+const adminSessions = new Map();
+const loginAttempts = new Map();
+const sessionDuration = 8 * 3600 * 1000;
+const cookieOptions = { httpOnly: true, sameSite: "strict", secure: isProduction, path: "/" };
 const app = express();
 
-app.use(express.json({ limit: "15mb" }));
-
-app.get("/api/platform", (_request, response) => {
-  response.json({ ok: true, ...readPlatformRecords() });
+app.disable("x-powered-by");
+app.use("/api", (request, response, next) => {
+  response.set("Cache-Control", "private, no-store");
+  if (request.method !== "GET" && request.headers["sec-fetch-site"] === "cross-site") {
+    return response.status(403).json({ ok: false, error: "Invalid origin." });
+  }
+  next();
 });
+app.use(express.json({ limit: "420kb" }));
+
+function sessionId(request) {
+  return request.headers.cookie?.match(/(?:^|;\s*)cw_admin_session=([^;]+)/)?.[1];
+}
+
+function requireAdmin(request, response, next) {
+  const id = sessionId(request);
+  if (!(adminSessions.get(id) > Date.now())) {
+    adminSessions.delete(id);
+    return response.status(401).json({ ok: false, error: "Admin login required." });
+  }
+  next();
+}
+
+app.get("/api/platform", requireAdmin, inbox);
+app.post("/api/admin/inbox", requireAdmin, inbox);
+function inbox(_request, response) {
+  response.json({ ok: true, ...readPlatformRecords() });
+}
 
 app.get("/api/content", (_request, response) => {
-  response.json({ ok: true, content: normalizeEditableContent(readSiteContent(defaultContent)) });
+  response.json({ ok: true, content: readSiteContent({}) });
 });
 
 app.post("/api/admin/login", (request, response) => {
-  const adminPassword = process.env.ADMIN_PASSWORD || process.env.VITE_ADMIN_PASSWORD;
+  const password = process.env.ADMIN_PASSWORD;
+  if (!password) return response.status(503).json({ ok: false, error: "Admin login is not configured on this server." });
 
-  if (!adminPassword) {
-    response.status(503).json({ ok: false, error: "Admin password is not configured. Set ADMIN_PASSWORD in the server environment." });
-    return;
+  const now = Date.now();
+  for (const [key, value] of loginAttempts) if (value.until <= now) loginAttempts.delete(key);
+  const attempts = loginAttempts.get(request.ip) || { count: 0, until: now + 60000 };
+  if (attempts.count >= 8) return response.status(429).json({ ok: false, error: "Too many attempts. Try again in one minute." });
+  if (request.body?.password !== password) {
+    attempts.count++;
+    loginAttempts.set(request.ip, attempts);
+    return response.status(401).json({ ok: false, error: "Invalid admin password." });
   }
 
-  if (String(request.body?.password || "") !== adminPassword) {
-    response.status(401).json({ ok: false, error: "Invalid admin password." });
-    return;
-  }
+  loginAttempts.delete(request.ip);
+  for (const [id, expiry] of adminSessions) if (expiry <= now) adminSessions.delete(id);
+  adminSessions.delete(sessionId(request));
+  const token = crypto.randomUUID();
+  adminSessions.set(token, now + sessionDuration);
+  response.cookie("cw_admin_session", token, { ...cookieOptions, maxAge: sessionDuration }).json({ ok: true });
+});
 
-  const sessionToken = crypto.randomUUID();
-  adminSessions.add(sessionToken);
-  response.setHeader("Set-Cookie", `cw_admin_session=${sessionToken}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400${isProduction ? "; Secure" : ""}`);
-  response.json({ ok: true });
+app.post("/api/admin/logout", (request, response) => {
+  adminSessions.delete(sessionId(request));
+  response.clearCookie("cw_admin_session", cookieOptions).json({ ok: true });
 });
 
 app.put("/api/content", requireAdmin, (request, response) => {
-  const content = normalizeEditableContent(request.body?.content);
+  const content = validateContent(request.body?.content);
   response.json({ ok: true, content: saveSiteContent(content) });
 });
 
-app.post("/api/contact", async (request, response) => {
-  try {
-    const message = normalizeMessage(request.body);
-    const record = saveContactMessage(message);
-    const result = await sendMinistryEmail({
-      subject: "Website message from Chosen Warriors contact form",
-      heading: "New Contact Message",
-      fields: {
-        Name: message.name || "Website Visitor",
-        Email: message.email || "Not provided",
-        Message: message.message,
-      },
-      replyTo: message.email,
-    });
-
-    response.json({ ok: true, record, ...result });
-  } catch (error) {
-    response.status(400).json({ ok: false, error: error.message });
-  }
+app.post("/api/uploads", requireAdmin, (request, response) => {
+  const filename = crypto.randomUUID() + "." + imageExtension(request.body?.contentType);
+  response.json({ ok: true, uploadUrl: "/api/uploads/" + filename, publicUrl: "/uploads/" + filename });
 });
 
-app.post("/api/prayer", async (request, response) => {
-  try {
-    const message = normalizeMessage(request.body);
-    const record = savePrayerRequest(request.body);
-    const result = await sendMinistryEmail({
-      subject: "Prayer request from the Chosen Warriors website",
-      heading: "New Prayer Request",
-      fields: {
-        Name: request.body.anonymous ? "Anonymous" : message.name || "Anonymous",
-        Email: message.email || "Not provided",
-        Confidential: request.body.confidential ? "Yes" : "No",
-        Message: message.message,
-      },
-      replyTo: message.email,
-    });
-
-    response.json({ ok: true, record, ...result });
-  } catch (error) {
-    response.status(400).json({ ok: false, error: error.message });
+app.put("/api/uploads/:name", requireAdmin, express.raw({ type: "image/*", limit: "5mb" }), async (request, response) => {
+  const extension = imageExtension(request.headers["content-type"]);
+  const name = request.params.name;
+  const bytes = request.body;
+  const signatures = { jpg: "ffd8ff", png: "89504e470d0a1a0a", webp: "52494646" };
+  if (!/^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(name) || !name.endsWith("." + extension) ||
+      !Buffer.isBuffer(bytes) || !bytes.subarray(0, 8).toString("hex").startsWith(signatures[extension]) ||
+      (extension === "webp" && bytes.toString("ascii", 8, 12) !== "WEBP")) {
+    throw new InputError("Invalid image file.");
   }
+  await mkdir(uploads, { recursive: true });
+  await writeFile(resolve(uploads, name), bytes, { flag: "wx" });
+  response.json({ ok: true });
 });
 
-app.post("/api/subscribe", async (request, response) => {
-  try {
-    const email = normalizeEmail(request.body?.email);
-    const result = await sendMinistryEmail({
-      subject: "Newsletter signup from the Chosen Warriors website",
-      heading: "New Newsletter Signup",
-      fields: {
-        Email: email,
-      },
-      replyTo: email,
-    });
+app.use("/uploads", express.static(uploads, { fallthrough: false, setHeaders: (res) => res.set("X-Content-Type-Options", "nosniff") }));
 
-    response.json({ ok: true, record: { email }, ...result });
-  } catch (error) {
-    response.status(400).json({ ok: false, error: error.message });
-  }
+const handlers = { contact: saveContactMessage, prayer: savePrayerRequest, subscribe: saveSubscriber };
+for (const [type, save] of Object.entries(handlers)) {
+  app.post("/api/" + type, async (request, response) => {
+    const record = submission(type, request.body);
+    const inserted = save(record);
+    if (inserted) {
+      await sendMinistryEmail(notification(type, record)).catch(() => console.error("Ministry notification failed:", type));
+    }
+    response.json({ ok: true });
+  });
+}
+app.use("/api", (_request, response) => response.status(404).json({ ok: false, error: "API route not found." }));
+app.use((error, _request, response, _next) => {
+  const code = error instanceof InputError ? 400 : error.status || 500;
+  const message = error instanceof InputError ? error.message : code === 413 ? "Request too large." : "Unable to process this request.";
+  response.status(code).json({ ok: false, error: message });
 });
 
 if (isProduction) {
@@ -140,80 +142,17 @@ if (isProduction) {
   const viteServer = await vite.createServer({
     appType: "spa",
     root,
-    server: { middlewareMode: true },
+    server: {
+      middlewareMode: true,
+      fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/data/**", "**/*.sqlite*", "**/infra/terraform/**"] },
+    },
   });
   app.use(viteServer.middlewares);
 }
 
-app.listen(port, () => {
+app.listen(port, isProduction ? undefined : "127.0.0.1", () => {
   console.log(`Chosen Warriors server running at http://127.0.0.1:${port}`);
 });
-
-function normalizeMessage(body = {}) {
-  const message = {
-    name: String(body.name || "").trim(),
-    email: String(body.email || "").trim(),
-    message: String(body.message || "").trim(),
-  };
-
-  if (!message.message) {
-    throw new Error("Message is required.");
-  }
-
-  if (message.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(message.email)) {
-    throw new Error("Enter a valid email address.");
-  }
-
-  return message;
-}
-
-function normalizeEmail(value) {
-  const email = String(value || "").trim();
-
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new Error("Enter a valid email address.");
-  }
-
-  return email;
-}
-
-function requireAdmin(request, response, next) {
-  const sessionToken = parseCookies(request.headers.cookie).cw_admin_session;
-
-  if (!sessionToken || !adminSessions.has(sessionToken)) {
-    response.status(401).json({ ok: false, error: "Admin login required." });
-    return;
-  }
-
-  next();
-}
-
-function parseCookies(cookieHeader = "") {
-  return cookieHeader.split(";").reduce((cookies, cookie) => {
-    const [name, ...valueParts] = cookie.trim().split("=");
-    if (name) {
-      cookies[name] = decodeURIComponent(valueParts.join("="));
-    }
-    return cookies;
-  }, {});
-}
-
-function normalizeEditableContent(content = {}) {
-  return {
-    siteImages: {
-      ...defaultContent.siteImages,
-      ...(content.siteImages || {}),
-    },
-    ministryEvents: defaultContent.ministryEvents.map((event, index) => ({
-      ...event,
-      ...(content.ministryEvents?.[index] || {}),
-    })),
-    settings: {
-      ...defaultContent.settings,
-      ...(content.settings || {}),
-    },
-  };
-}
 
 async function sendMinistryEmail({ fields, heading, replyTo, subject }) {
   const transporter = createTransporter();
@@ -223,7 +162,6 @@ async function sendMinistryEmail({ fields, heading, replyTo, subject }) {
     .join("");
 
   if (!transporter) {
-    console.log(`[email dry-run] ${subject}\n${text}`);
     return { delivery: "dry-run" };
   }
 

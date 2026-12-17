@@ -1,0 +1,55 @@
+.admin-login {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 36px;
+  padding: 32px 20px;
+  background: linear-gradient(#120e15ac,#191519d9), url(/worship-service.jpg) 65% center/cover;
+}
+.admin-login form { width: min(100%, 420px); gap: 24px; }
+.admin-login h1 { font-size: 40px; }
+.admin { background: #f7f6f5; min-height: 100vh; }
+.admin header { display: flex; align-items: center; justify-content: space-between; background: #211a20; color: #fff; padding: 18px 5%; font-size: 14px; }
+.admin h1 { font-size: 28px; color: var(--paper); }
+.admin h2, .admin h3 { font-family: "DM Sans", sans-serif; font-weight: 600; }
+.admin h2 { font-size: 24px; }
+.admin h3 { font-size: 19px; }
+.workspace { width: min(90%,1240px); margin: auto; padding: 40px 0; display: grid; grid-template-columns: 204px minmax(0,1fr); gap: 48px; }
+.workspace nav { display: grid; gap: 6px; align-self: start; position: sticky; top: 32px; }
+.workspace nav button, .folders button, .icon-action { display: flex; align-items: center; gap: 12px; padding: 14px 18px; font-weight: 500; font-size: 15px; border-radius: 6px; }
+.workspace nav button:hover, .folders button:hover, .icon-action:hover { background: #edeae7; }
+.workspace nav button[aria-pressed=true] { background: var(--wine); color: white; }
+.workspace main, .workspace fieldset, .workspace label { min-width: 0; }
+.workspace fieldset .grid { align-content: start; }
+.workspace .btn { padding: 10px 16px; font-size: 14px; min-height: 42px; white-space: nowrap; }
+.workspace .form-field { min-width: 0; font-size: 15px; min-height: 42px; }
+.publish-bar { display: flex; align-items: center; margin-top: 24px; position: sticky; bottom: 0; background: #fff; border: 1px solid #dedbd7; padding: 12px; border-radius: 8px; gap: 12px; box-shadow: 0 -6px 30px #17131908; }
+.publish-bar p { margin-right: auto; font-size: 14px; }
+.icon-action { padding: 12px; }
+.folders { display: flex; margin: 18px 0; gap: 6px; }
+.folders button { padding: 10px 14px; }
+.folders span { font-size: 13px; }
+.folders [aria-pressed=true] { background: #eae2e6; color: #542f3f; }
+.message-list { margin-top: 16px; border-radius: 6px; background: #fff; border: 1px solid #dedbd7; }
+.message-list details { font-size: 15px; padding: 18px; }
+.message-list details + details { border-top: 1px solid #dedbd7; }
+.message-list summary { cursor: pointer; }
+.message-list time { color: #655d62; font-size: 13px; float: right; }
+@media (max-width: 900px) {
+  .workspace { grid-template-columns: minmax(0,1fr); padding-block: 18px; gap: 24px; }
+  .workspace nav { display: flex; flex-wrap: wrap; position: static; }
+  .workspace nav button { font-size: 14px; padding: 12px; }
+}
+@media (max-width: 640px) {
+  .workspace nav { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .workspace nav button { flex-direction: column; gap: 5px; padding: 9px 0; font-size: 12px; }
+  .admin h1 { font-size: 20px; }
+  .admin header { font-size: 12px; }
+  .admin header svg { display: none; }
+  .folders button { font-size: 13px; gap: 6px; padding: 9px 6px; }
+  .message-list time { float: none; display: block; margin-top: 6px; }
+  .publish-bar { flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+  .publish-bar p { flex-basis: 100%; }
+}

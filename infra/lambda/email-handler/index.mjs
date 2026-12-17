@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { InputError, imageExtension, notification, submission, validateContent } from "./validation.mjs";
 
 const ministryEmail = process.env.MINISTRY_EMAIL || "chosenwarriorsofficial@gmail.com";
 const region = process.env.AWS_REGION || "us-east-1";
@@ -7,209 +8,120 @@ const siteContentTable = process.env.SITE_CONTENT_TABLE;
 const uploadBucket = process.env.UPLOAD_BUCKET;
 const adminPassword = process.env.ADMIN_PASSWORD;
 
+const inboxTable = process.env.INBOX_TABLE;
+
 const corsHeaders = {
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Headers": "Content-Type,Authorization",
   "Access-Control-Allow-Methods": "GET,OPTIONS,POST,PUT",
   "Access-Control-Allow-Origin": "*",
+  "Cache-Control": "private, no-store",
   "Content-Type": "application/json",
 };
 
+const folders = { contact: "contactMessages", prayer: "prayerRequests", subscribe: "subscribers" };
+
 export async function handler(event) {
-  if (event.requestContext?.http?.method === "OPTIONS") {
-    return jsonResponse(204, {});
-  }
+  const method = event.requestContext?.http?.method || "";
+  const path = event.rawPath || "";
+  const route = method + " " + path;
+  if (method === "OPTIONS") return jsonResponse(204, {});
 
   try {
     const body = JSON.parse(event.body || "{}");
-    const path = event.rawPath || "";
-    const method = event.requestContext?.http?.method || "";
+    if (route === "GET /api/content") return jsonResponse(200, { ok: true, content: await readSiteContent() });
 
-    if (method === "GET" && path.endsWith("/content")) {
-      return jsonResponse(200, { ok: true, content: await readSiteContent() });
+    if (route === "POST /api/admin/login") {
+      if (!adminPassword) return jsonResponse(503, { ok: false, error: "Admin login is not configured on this server." });
+      if (body?.password !== adminPassword) return jsonResponse(401, { ok: false, error: "Invalid admin password." });
+
+      // Amplify's no-cookie proxy uses a bearer token. Only its digest is stored.
+      const adminToken = crypto.randomBytes(32).toString("hex");
+      await dynamodbRequest("DynamoDB_20120810.PutItem", {
+        TableName: inboxTable,
+        Item: { ...sessionKey(adminToken), expires_at: { N: String(Math.floor(Date.now() / 1000) + 28800) } },
+      });
+      return jsonResponse(200, { ok: true, adminToken });
     }
 
-    if (method === "POST" && path.endsWith("/admin/login")) {
-      if (!adminPassword) {
-        return jsonResponse(503, { ok: false, error: "Admin password is not configured. Set admin_password in Terraform." });
+    const type = path.split("/").at(-1);
+    if (method === "POST" && path === "/api/" + type && Object.hasOwn(folders, type)) {
+      const record = submission(type, body);
+      const inserted = await saveSubmission(type, record);
+      if (inserted) {
+        await sendMinistryEmail(notification(type, record)).catch(() => console.error("Ministry notification failed:", type));
       }
-
-      if (String(body.password || "") !== adminPassword) {
-        return jsonResponse(401, { ok: false, error: "Invalid admin password." });
-      }
-
-      const adminToken = createAdminToken();
-      return jsonResponse(200, { ok: true, adminToken }, { "Set-Cookie": `cw_admin_session=${adminToken}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=86400` });
+      return jsonResponse(200, { ok: true });
     }
 
-    if (method === "PUT" && path.endsWith("/content")) {
-      if (!isAdminRequest(event)) {
-        return jsonResponse(401, { ok: false, error: "Admin login required." });
-      }
+    const token = String(event.headers?.authorization || event.headers?.Authorization || "").replace(/^Bearer\s+/i, "");
+    if (route === "POST /api/admin/logout") {
+      if (token && adminPassword) await dynamodbRequest("DynamoDB_20120810.DeleteItem", { TableName: inboxTable, Key: sessionKey(token) });
+      return jsonResponse(200, { ok: true });
+    }
+    if (!(await isAdmin(token))) return jsonResponse(401, { ok: false, error: "Admin login required." });
 
-      const content = normalizeEditableContent(body.content);
+    if (route === "POST /api/admin/inbox") {
+      const records = await Promise.all(Object.entries(folders).map(async ([type, key]) => [key, await readFolder(type)]));
+      return jsonResponse(200, { ok: true, ...Object.fromEntries(records) });
+    }
+    if (route === "PUT /api/content") {
+      const content = validateContent(body.content);
       await saveSiteContent(content);
       return jsonResponse(200, { ok: true, content });
     }
-
-    if (method === "POST" && path.endsWith("/uploads")) {
-      if (!isAdminRequest(event)) {
-        return jsonResponse(401, { ok: false, error: "Admin login required." });
-      }
-
-      return jsonResponse(200, { ok: true, ...(await createUploadTarget(body)) });
-    }
-
-    if (method === "POST" && path.endsWith("/contact")) {
-      const message = normalizeMessage(body);
-      await sendMinistryEmail({
-        subject: "Website message from Chosen Warriors contact form",
-        heading: "New Contact Message",
-        fields: {
-          Name: message.name || "Website Visitor",
-          Email: message.email || "Not provided",
-          Message: message.message,
-        },
-        replyTo: message.email,
-      });
-
-      return jsonResponse(200, { ok: true, delivery: "sent" });
-    }
-
-    if (method === "POST" && path.endsWith("/prayer")) {
-      const message = normalizeMessage(body);
-      await sendMinistryEmail({
-        subject: "Prayer request from the Chosen Warriors website",
-        heading: "New Prayer Request",
-        fields: {
-          Name: body.anonymous ? "Anonymous" : message.name || "Anonymous",
-          Email: message.email || "Not provided",
-          Confidential: body.confidential ? "Yes" : "No",
-          Message: message.message,
-        },
-        replyTo: message.email,
-      });
-
-      return jsonResponse(200, { ok: true, delivery: "sent" });
-    }
-
-    if (method === "POST" && path.endsWith("/subscribe")) {
-      const email = normalizeEmail(body.email);
-      await sendMinistryEmail({
-        subject: "Newsletter signup from the Chosen Warriors website",
-        heading: "New Newsletter Signup",
-        fields: {
-          Email: email,
-        },
-        replyTo: email,
-      });
-
-      return jsonResponse(200, { ok: true, delivery: "sent" });
-    }
-
+    if (route === "POST /api/uploads") return jsonResponse(200, { ok: true, ...(await createUploadTarget(body)) });
     return jsonResponse(404, { ok: false, error: "API route not found." });
   } catch (error) {
-    console.error(error);
-    return jsonResponse(400, { ok: false, error: error.message || "Unable to send the message right now." });
+    if (error instanceof InputError) return jsonResponse(400, { ok: false, error: error.message });
+    if (error instanceof SyntaxError) return jsonResponse(400, { ok: false, error: "Invalid JSON." });
+    console.error("Ministry API failed:", error.name);
+    return jsonResponse(500, { ok: false, error: "Ministry service unavailable. Please try again." });
   }
 }
 
-function normalizeEditableContent(content = {}) {
-  const siteImages = content.siteImages && typeof content.siteImages === "object" ? content.siteImages : {};
-  const siteImageCrops = content.siteImageCrops && typeof content.siteImageCrops === "object" ? content.siteImageCrops : {};
-  const ministryEvents = Array.isArray(content.ministryEvents) ? content.ministryEvents : [];
-  const leadershipProfiles = Array.isArray(content.leadershipProfiles) ? content.leadershipProfiles : [];
-  const testimonyStories = Array.isArray(content.testimonyStories) ? content.testimonyStories : [];
-  const settings = content.settings && typeof content.settings === "object" ? content.settings : {};
-
-  return {
-    siteImages,
-    siteImageCrops: {
-      hero: normalizeCrop(siteImageCrops.hero),
-      foundationHero: normalizeCrop(siteImageCrops.foundationHero),
-    },
-    ministryEvents: ministryEvents.map((event) => ({
-      ...event,
-      capacity: Number(event.capacity) || "",
-      cropX: clampCrop(event.cropX),
-      cropY: clampCrop(event.cropY),
-      date: String(event.date || "").trim(),
-      description: String(event.description || "").trim(),
-      image: String(event.image || "").trim(),
-      link: String(event.link || "").trim(),
-      location: String(event.location || "").trim(),
-      password: String(event.password || "").trim(),
-      slug: String(event.slug || "").trim(),
-      time: String(event.time || "").trim(),
-      title: String(event.title || "").trim(),
-    })),
-    leadershipProfiles: leadershipProfiles.map((profile) => ({
-      ...profile,
-      bio: String(profile.bio || "").trim(),
-      cropX: clampCrop(profile.cropX),
-      cropY: clampCrop(profile.cropY),
-      image: String(profile.image || "").trim(),
-      intro: String(profile.intro || "").trim(),
-      name: String(profile.name || "").trim(),
-      role: String(profile.role || "").trim(),
-    })),
-    testimonyStories: testimonyStories.map((testimony) => ({
-      ...testimony,
-      cropX: clampCrop(testimony.cropX),
-      cropY: clampCrop(testimony.cropY),
-      date: String(testimony.date || "").trim(),
-      headline: String(testimony.headline || "").trim(),
-      image: String(testimony.image || "").trim(),
-      name: String(testimony.name || "").trim(),
-      text: String(testimony.text || "").trim(),
-    })),
-    settings,
-  };
+function sessionKey(token) {
+  return { folder: { S: "session" }, id: { S: crypto.createHmac("sha256", adminPassword).update(token).digest("hex") } };
 }
 
-function normalizeCrop(crop = {}) {
-  return {
-    cropX: clampCrop(crop.cropX),
-    cropY: clampCrop(crop.cropY),
-  };
+async function isAdmin(token) {
+  if (!adminPassword || !/^[a-f0-9]{64}$/.test(token)) return false;
+  const result = await dynamodbRequest("DynamoDB_20120810.GetItem", {
+    TableName: inboxTable, Key: sessionKey(token), ConsistentRead: true,
+  });
+  return Number(result.Item?.expires_at?.N) > Date.now() / 1000;
 }
 
-function clampCrop(value) {
-  const numberValue = Number(value);
-  return Number.isFinite(numberValue) ? Math.min(Math.max(numberValue, 0), 100) : 50;
+async function saveSubmission(type, record) {
+  const id = type === "subscribe" ? sha256(record.email) : record.id;
+  try {
+    await dynamodbRequest("DynamoDB_20120810.PutItem", {
+      TableName: inboxTable,
+      Item: { folder: { S: type }, id: { S: id }, payload: { S: JSON.stringify(record) } },
+      ConditionExpression: "attribute_not_exists(id)",
+    });
+    return true;
+  } catch (error) {
+    if (type === "subscribe" && error.name.endsWith("ConditionalCheckFailedException")) return false;
+    throw error;
+  }
 }
 
-function createAdminToken() {
-  const issuedAt = String(Date.now());
-  const signature = crypto.createHmac("sha256", adminPassword).update(issuedAt).digest("hex");
-  return `${issuedAt}.${signature}`;
-}
-
-function isAdminRequest(event) {
-  const bearerToken = String(event.headers?.authorization || event.headers?.Authorization || "").replace(/^Bearer\s+/i, "");
-  const cookieHeader = event.headers?.cookie || event.headers?.Cookie || "";
-  const cookies = cookieHeader.split(";").reduce((record, cookie) => {
-    const [name, ...valueParts] = cookie.trim().split("=");
-    if (name) {
-      record[name] = valueParts.join("=");
-    }
-    return record;
-  }, {});
-
-  const [issuedAt, signature] = String(bearerToken || cookies.cw_admin_session || "").split(".");
-  const expectedSignature = issuedAt ? crypto.createHmac("sha256", adminPassword || "").update(issuedAt).digest("hex") : "";
-  const tokenAge = Date.now() - Number(issuedAt);
-  const signatureBuffer = Buffer.from(signature || "");
-  const expectedSignatureBuffer = Buffer.from(expectedSignature);
-
-  return Boolean(
-    adminPassword
-      && issuedAt
-      && signature
-      && tokenAge >= 0
-      && tokenAge <= 86_400_000
-      && signatureBuffer.length === expectedSignatureBuffer.length
-      && crypto.timingSafeEqual(signatureBuffer, expectedSignatureBuffer),
-  );
+async function readFolder(type) {
+  let cursor;
+  const records = [];
+  do {
+    const page = await dynamodbRequest("DynamoDB_20120810.Query", {
+      TableName: inboxTable,
+      KeyConditionExpression: "#folder = :type",
+      ExpressionAttributeNames: { "#folder": "folder" },
+      ExpressionAttributeValues: { ":type": { S: type } },
+      ExclusiveStartKey: cursor,
+      ConsistentRead: true,
+    });
+    for (const item of page.Items) records.push(JSON.parse(item.payload.S));
+    cursor = page.LastEvaluatedKey;
+  } while (cursor);
+  return records.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 async function readSiteContent() {
@@ -219,6 +131,7 @@ async function readSiteContent() {
 
   const response = await dynamodbRequest("DynamoDB_20120810.GetItem", {
     TableName: siteContentTable,
+    ConsistentRead: true,
     Key: {
       content_key: { S: "editable" },
     },
@@ -250,12 +163,7 @@ async function createUploadTarget(body = {}) {
 
   const contentType = String(body.contentType || "").trim();
 
-  if (!contentType.startsWith("image/")) {
-    throw new Error("Upload an image file.");
-  }
-
-  const fileName = String(body.fileName || "image").replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 80);
-  const objectKey = `uploads/${Date.now()}-${crypto.randomUUID()}-${fileName}`;
+  const objectKey = "uploads/" + crypto.randomUUID() + "." + imageExtension(contentType);
 
   return {
     uploadUrl: createPresignedS3PutUrl({
@@ -280,7 +188,9 @@ async function dynamodbRequest(target, body) {
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(data.message || data.__type || "Unable to update site content.");
+    const error = new Error("DynamoDB request failed.");
+    error.name = data.__type || "DynamoDBError";
+    throw error;
   }
 
   return data;
@@ -339,34 +249,6 @@ function hmac(key, value, encoding) {
 
 function sha256(value) {
   return crypto.createHash("sha256").update(value).digest("hex");
-}
-
-function normalizeMessage(body = {}) {
-  const message = {
-    name: String(body.name || "").trim(),
-    email: String(body.email || "").trim(),
-    message: String(body.message || "").trim(),
-  };
-
-  if (!message.message) {
-    throw new Error("Message is required.");
-  }
-
-  if (message.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(message.email)) {
-    throw new Error("Enter a valid email address.");
-  }
-
-  return message;
-}
-
-function normalizeEmail(value) {
-  const email = String(value || "").trim();
-
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new Error("Enter a valid email address.");
-  }
-
-  return email;
 }
 
 async function sendMinistryEmail({ fields, heading, replyTo, subject }) {

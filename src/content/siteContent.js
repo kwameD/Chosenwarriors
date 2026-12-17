@@ -7,7 +7,7 @@ export const ministryEvents = [
     time: "6:00 AM EST",
     location: "Online",
     description: "Join us for daily prayer as we seek God together.",
-    image: "/founder-davina-bonsu.jpg",
+    image: "/ministry-mountains.jpg",
     link: "https://us04web.zoom.us/j/7841667945?pwd=71u-yBX9L8n94s_3ocE9sqSn5PnNqf.1",
     password: "CW",
     capacity: 100,
@@ -19,7 +19,7 @@ export const ministryEvents = [
     time: "7:00 PM EST",
     location: "Online / In Person",
     description: "A night of worship, prayer, teaching, and spiritual activation.",
-    image: "/founder-davina-bonsu.jpg",
+    image: "/ministry-gathering.jpg",
     link: "https://chat.whatsapp.com/KInY0eOLgWM4lWyPuxW6pr",
     capacity: 75,
   },
@@ -30,7 +30,7 @@ export const ministryEvents = [
     time: "TBD",
     location: "Community Outreach",
     description: "Serving children in need through outreach, mentorship, and evangelism.",
-    image: "/founder-davina-bonsu.jpg",
+    image: "/rescue.jpg",
     link: "https://chat.whatsapp.com/KInY0eOLgWM4lWyPuxW6pr",
     capacity: 40,
   },
@@ -94,8 +94,9 @@ export const impactImages = [
 ];
 
 export const siteImages = {
-  foundationHero: "/ministry-outreach.jpg",
-  hero: "/founder-davina-bonsu.jpg",
+  welcome: "/worship-service.jpg",
+  foundationHero: "/rescue.jpg",
+  hero: "/worship-service.jpg",
 };
 
 export const testimonyStories = [
@@ -104,21 +105,21 @@ export const testimonyStories = [
     headline: "Renewed faith and direction",
     text: "Through prayer and the Word, I found renewed faith, strength, and direction.",
     date: "2026",
-    image: "/founder-davina-bonsu.jpg",
+    image: "",
   },
   {
     name: "Prayer Partner",
     headline: "Consistency in prayer",
     text: "This ministry helped me reconnect with God and stay consistent in prayer.",
     date: "2026",
-    image: "/founder-davina-bonsu.jpg",
+    image: "",
   },
   {
     name: "Volunteer",
     headline: "Love in action",
     text: "Serving through Chosen Warriors has shown me how powerful love in action can be.",
     date: "2026",
-    image: "/founder-davina-bonsu.jpg",
+    image: "",
   },
 ];
 
@@ -128,7 +129,7 @@ export const leadershipProfiles = [
     role: "Chosen Warriors",
     intro: "We are honored to serve a community hungry for Jesus and committed to transformation.",
     bio: "The Chosen Warriors leadership team carries the mission of raising revivalists for homes, communities, and nations through prayer, the Word, fasting, and Spirit-led service.",
-    image: "/founder-davina-bonsu.jpg",
+    image: "/ministry-gathering.jpg",
   },
   {
     name: "Davina Bonsu",

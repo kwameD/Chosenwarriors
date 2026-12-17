@@ -188,6 +188,11 @@ resource "aws_iam_role_policy" "email_lambda_content" {
         Resource = aws_dynamodb_table.site_content.arn
       },
       {
+        Action   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:Query"]
+        Effect   = "Allow"
+        Resource = aws_dynamodb_table.ministry_inbox.arn
+      },
+      {
         Action = [
           "ses:SendEmail",
           "ses:SendRawEmail"
@@ -214,6 +219,28 @@ resource "aws_dynamodb_table" "site_content" {
   attribute {
     name = "content_key"
     type = "S"
+  }
+}
+
+resource "aws_dynamodb_table" "ministry_inbox" {
+  name         = "${var.app_name}-ministry-inbox"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "folder"
+  range_key    = "id"
+
+  attribute {
+    name = "folder"
+    type = "S"
+  }
+
+  attribute {
+    name = "id"
+    type = "S"
+  }
+
+  ttl {
+    attribute_name = "expires_at"
+    enabled        = true
   }
 }
 
@@ -268,7 +295,7 @@ resource "aws_lambda_function" "email_handler" {
   function_name    = local.email_lambda_name
   role             = aws_iam_role.email_lambda.arn
   handler          = "index.handler"
-  runtime          = "nodejs20.x"
+  runtime          = "nodejs22.x"
   filename         = data.archive_file.email_lambda.output_path
   source_code_hash = data.archive_file.email_lambda.output_base64sha256
   timeout          = 20
@@ -278,6 +305,7 @@ resource "aws_lambda_function" "email_handler" {
       MINISTRY_EMAIL     = var.ministry_email
       SES_FROM_EMAIL     = var.ses_from_email
       ADMIN_PASSWORD     = var.admin_password
+      INBOX_TABLE        = aws_dynamodb_table.ministry_inbox.name
       SITE_CONTENT_TABLE = aws_dynamodb_table.site_content.name
       UPLOAD_BUCKET      = aws_s3_bucket.admin_uploads.bucket
     }
@@ -294,7 +322,7 @@ resource "aws_apigatewayv2_api" "email" {
   protocol_type = "HTTP"
 
   cors_configuration {
-    allow_headers = ["Content-Type"]
+    allow_headers = ["Content-Type", "Authorization"]
     allow_methods = ["GET", "OPTIONS", "POST", "PUT"]
     allow_origins = ["*"]
     max_age       = 3600
@@ -317,6 +345,13 @@ resource "aws_apigatewayv2_route" "contact" {
 resource "aws_apigatewayv2_route" "admin_login" {
   api_id    = aws_apigatewayv2_api.email.id
   route_key = "POST /api/admin/login"
+  target    = "integrations/${aws_apigatewayv2_integration.email_lambda.id}"
+}
+
+resource "aws_apigatewayv2_route" "admin" {
+  for_each  = toset(["inbox", "logout"])
+  api_id    = aws_apigatewayv2_api.email.id
+  route_key = "POST /api/admin/${each.value}"
   target    = "integrations/${aws_apigatewayv2_integration.email_lambda.id}"
 }
 
@@ -354,6 +389,12 @@ resource "aws_apigatewayv2_stage" "email" {
   api_id      = aws_apigatewayv2_api.email.id
   name        = "$default"
   auto_deploy = true
+
+  route_settings {
+    route_key              = aws_apigatewayv2_route.admin_login.route_key
+    throttling_burst_limit = 8
+    throttling_rate_limit  = 1
+  }
 }
 
 resource "aws_lambda_permission" "email_api" {

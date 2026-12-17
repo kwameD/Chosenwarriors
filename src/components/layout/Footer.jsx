@@ -1,41 +1,38 @@
-import { contactEmail, footerNavigationLinks, footerSocialLinks, logoImage, ministryName } from "../../config/siteConfig";
+import { ArrowUpRight, ArrowUp } from "lucide-react";
+import { contactEmail, footerNavigationLinks, footerSocialLinks } from "../../config/siteConfig";
 import { getExternalLinkProps } from "../../utils/links";
+import { Brand } from "./Navbar";
 
-export function Footer() {
+export function Footer({ settings }) {
   return (
-    <footer className="min-h-[300px] bg-darkText text-white">
-      <div className="container-custom grid gap-8 py-16 md:grid-cols-4">
-        <div>
-          <img src={logoImage} alt={ministryName} className="h-14 w-auto rounded bg-white p-1" />
-          <p className="mt-3 text-[14px] leading-6 text-white/60">A movement raising revivalists through prayer, the Word, and fasting.</p>
+    <footer className="site-footer">
+      <div className="container-custom">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1.5fr]">
+          <div><Brand /></div>
+          <div>
+            <h2>Ministry</h2>
+            {footerNavigationLinks.map(({ href, label }) => <a key={label} href={href}>{label}</a>)}
+            <a href="#give">Give &amp; Partner</a>
+          </div>
+          <div>
+            <h2>Follow us</h2>
+            {footerSocialLinks.map(({ label }) => {
+              const href = settings[label.toLowerCase()];
+              return <a key={label} href={href} {...getExternalLinkProps(href)}>{label} <ArrowUpRight size={13} /></a>;
+            })}
+          </div>
+          <div>
+            <h2>Get in touch</h2>
+            <a href={"mailto:" + contactEmail}>{contactEmail}</a>
+            <a href={settings.zoom} {...getExternalLinkProps(settings.zoom)}>Prayer on Zoom <ArrowUpRight size={13} /></a>
+          </div>
         </div>
-
-        <FooterGroup title="Links" links={footerNavigationLinks} />
-        <FooterGroup title="Social" links={footerSocialLinks} />
-
-        <div>
-          <p className="font-bold">Contact</p>
-          <p className="mt-4 text-[14px] text-white/60">{contactEmail}</p>
+        <div className="footer-base">
+          <span>&copy; {new Date().getFullYear()} Chosen Warriors Ministry</span>
+          <a href="#admin">Admin</a>
+          <button aria-label="Back to top" title="Back to top" onClick={() => window.scrollTo({ top: 0 })}><ArrowUp size={18} /></button>
         </div>
-      </div>
-      <div className="border-t border-white/10 py-5 text-center text-[14px] text-white/50">
-        © {new Date().getFullYear()} {ministryName}. All rights reserved.
       </div>
     </footer>
-  );
-}
-
-function FooterGroup({ title, links }) {
-  return (
-    <div>
-      <p className="font-bold">{title}</p>
-      <div className="mt-4 grid gap-2 text-[14px] text-white/60">
-        {links.map((link) => (
-          <a key={link.href} href={link.href} {...getExternalLinkProps(link.href)}>
-            {link.label}
-          </a>
-        ))}
-      </div>
-    </div>
   );
 }

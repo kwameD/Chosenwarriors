@@ -31,6 +31,11 @@ database.exec(`
     created_at TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS subscribers (
+    email TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS site_content (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL,
@@ -50,7 +55,7 @@ export function saveContactMessage(message) {
   };
 
   database.prepare(`
-    INSERT OR REPLACE INTO contact_messages (id, name, email, message, status, created_at)
+    INSERT INTO contact_messages (id, name, email, message, status, created_at)
     VALUES (?, ?, ?, ?, ?, ?)
   `).run(record.id, record.name, record.email, record.message, record.status, record.createdAt);
 
@@ -61,7 +66,7 @@ export function savePrayerRequest(request) {
   const record = {
     id: request.id || createId("prayer"),
     name: request.anonymous ? "Anonymous" : request.name || "Anonymous",
-    email: request.email || "",
+    email: request.anonymous ? "" : request.email || "",
     message: request.message,
     anonymous: Boolean(request.anonymous),
     confidential: Boolean(request.confidential),
@@ -70,15 +75,20 @@ export function savePrayerRequest(request) {
   };
 
   database.prepare(`
-    INSERT OR REPLACE INTO prayer_requests (id, name, email, message, anonymous, confidential, status, created_at)
+    INSERT INTO prayer_requests (id, name, email, message, anonymous, confidential, status, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `).run(record.id, record.name, record.email, record.message, Number(record.anonymous), Number(record.confidential), record.status, record.createdAt);
 
   return record;
 }
 
+export function saveSubscriber({ email, createdAt }) {
+  return database.prepare("INSERT OR IGNORE INTO subscribers (email, created_at) VALUES (?, ?)").run(email, createdAt).changes > 0;
+}
+
 export function readPlatformRecords() {
   return {
+    subscribers: database.prepare("SELECT email, created_at AS createdAt FROM subscribers ORDER BY created_at DESC").all(),
     contactMessages: database.prepare(`
       SELECT id, name, email, message, status, created_at AS createdAt
       FROM contact_messages
@@ -90,6 +100,8 @@ export function readPlatformRecords() {
       ORDER BY created_at DESC
     `).all().map((request) => ({
       ...request,
+      email: request.anonymous ? "" : request.email,
+      name: request.anonymous ? "Anonymous" : request.name,
       anonymous: Boolean(request.anonymous),
       confidential: Boolean(request.confidential),
     })),

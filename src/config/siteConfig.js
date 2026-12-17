@@ -11,10 +11,11 @@ export const navigationItems = [
       { label: "Mission & Vision", href: "#mission-vision" },
       { label: "Leadership", href: "#leadership" },
       { label: "Foundation", href: "#foundation" },
-      { label: "Testimonials", href: "#testimonials" },
     ],
   },
   { label: "Events", href: "#events" },
+  { label: "Sermons", href: "#sermons" },
+  { label: "Testimonies", href: "#testimonials" },
   {
     label: "Contact",
     href: "#contact",

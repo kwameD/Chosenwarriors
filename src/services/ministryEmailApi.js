@@ -19,7 +19,7 @@ async function sendEmail(endpoint, payload) {
 
   const data = await response.json().catch(() => ({}));
 
-  if (!response.ok || data.ok === false) {
+  if (!response.ok || data.ok !== true) {
     throw new Error(data.error || "Unable to send the message right now.");
   }
 

@@ -2,6 +2,10 @@
 
 Chosen Warriors is a Vite and React ministry website for prayer, events, community connection, and the Chosen to Rescue foundation.
 
+## Local setup
+
+Use Node.js 22.13+ (or 24 LTS) and run `npm ci`, then `npm run dev`. The public site runs at http://127.0.0.1:4173/ and administration at http://127.0.0.1:4173/#admin. The public site works without a password. Set a unique `ADMIN_PASSWORD` in the server environment or an ignored local `.env` and restart to enable the editor. Never prefix this variable with `VITE_`. For production Express hosting, serve the app over HTTPS so the secure cookie works.
+
 ## Tech Stack
 
 - React
@@ -29,28 +33,25 @@ server/           Express backend for email delivery and production hosting
 
 ## Email Setup
 
-Contact messages and prayer requests post to the backend and send email to `chosenwarriorsofficial@gmail.com`. Local development can use SMTP by copying `.env.example` to `.env` and adding ministry email credentials:
+Contact messages and prayer requests are saved before the backend attempts email notification to `chosenwarriorsofficial@gmail.com`. Local development can use SMTP by copying `.env.example` to `.env` and adding ministry email credentials:
 
 ```bash
 cp .env.example .env
 ```
 
-Without SMTP variables, the local backend runs in dry-run mode for testing.
+Without SMTP variables, the local backend saves records to the inbox without sending or logging message contents. Newsletter subscriptions are deduplicated by email. No marketing emails are sent automatically.
 
-In production, Terraform deploys an AWS Lambda API and configures Amplify to proxy `/api/contact`, `/api/prayer`, `/api/subscribe`, `/api/content`, and `/api/admin/login` to it. Production email is sent through AWS SES, not Gmail SMTP. After `terraform apply`, verify the SES sender identity email sent to `chosenwarriorsofficial@gmail.com`. If the AWS account is still in the SES sandbox, request production access before sending to unverified recipients.
+In production, Terraform deploys an AWS Lambda API and configures Amplify to proxy `/api/*` to it. Deploy the Terraform changes before releasing a frontend build that needs the new admin routes. The AWS API stores new submissions in a separate DynamoDB table. Historical emails and local SQLite records are not imported. Production email is sent through AWS SES, not Gmail SMTP. After `terraform apply`, verify the SES sender identity email sent to `chosenwarriorsofficial@gmail.com`. If the AWS account is still in the SES sandbox, request production access before sending to unverified recipients.
 
 ## Database
 
-The backend uses SQLite through Node's built-in `node:sqlite` module. By default, records are stored at `data/chosen-warriors.sqlite`, which is ignored by Git. The database stores contact messages, prayer requests, and admin-edited site content.
+The backend uses SQLite through Node's built-in `node:sqlite` module. By default, records are stored at `data/chosen-warriors.sqlite`, which is ignored by Git. The database stores contact messages, prayer requests, newsletter signups, and admin-edited site content. Images are stored in an uploads directory alongside the database. Treat the database as confidential. Published content, event passcodes and uploaded images are public.
 
 ## Admin Editing
 
-Visit `#admin` to upload pictures from desktop or mobile, crop admin-managed images, add or delete member testimonies, add or delete events, update the home page event highlight, event dates, event times, event details, leadership profiles, and ministry links. Set the Terraform `admin_password` variable before using the admin editor in production:
+Visit `#admin` to search prayer requests, contact messages and subscribers. The editor manages event details, the homepage highlight, photos and cropping, leadership, testimonies, the featured YouTube sermon and community links. Changes across sections are published together. Sign out when finished. Local sessions use HTTP-only cookies; AWS sessions use revocable tokens with an eight-hour lifetime.
 
-```bash
-cd infra/terraform
-terraform apply -var 'admin_password=YOUR_ADMIN_PASSWORD'
-```
+Set the sensitive Terraform variable `admin_password` using your secure deployment environment. Avoid passwords in CLI history. Protect the Terraform state. Configure the SES sender and verify the admin login, inbox and upload flow after deploying. Email delivery failures do not remove saved submissions.
 
 ## Scripts
 
@@ -74,7 +75,7 @@ The test suite is organized by purpose:
 - Unit tests cover reusable UI components.
 - Integration tests cover interactive component behavior.
 - Regression tests cover the main page structure and key calls to action.
-- End-to-end tests run in Chromium through Playwright and cover website flow, responsive navigation, forms, layout overflow, and removed-route guards.
+- End-to-end tests run on a dedicated server on port 4198 with an isolated SQLite database and email disabled. They cover visitor navigation, forms, layout, login, publication, and sign-out. Lambda unit tests mock AWS requests.
 
 Run everything with:
 
