@@ -29,7 +29,7 @@ export function Newsletter() {
   return (
     <section className="section bg-white fade-section">
       <div className="container-custom">
-        <div className="mx-auto w-full max-w-[600px] text-center">
+        <div className="mx-auto w-full max-w-[600px] text-center" data-reveal-group>
           <Mail className="mx-auto h-10 w-10 text-purplePrimary" />
           <h2 className="mt-4 section-title">Stay connected to what God is doing</h2>
           <form className="mt-6 flex flex-col gap-3 sm:flex-row" aria-label="Newsletter signup form" onSubmit={handleSubmit}>

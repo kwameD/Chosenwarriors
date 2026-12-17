@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { CalendarDays, Inbox, Images, Users, MessagesSquare, Link, LogOut, ArrowLeft, RefreshCw, Save, Undo2, Video, Trash2, Plus } from "lucide-react";
-import { OptimizedImage } from "../components/ui/OptimizedImage";
+import { Photo } from "../components/ui/Photo";
+import { useScrollReveal } from "../utils/useScrollReveal";
 import { Brand } from "../components/layout/Navbar";
 import { socialLinks } from "../config/siteConfig";
 import { loginAdmin, logoutAdmin, loadInbox, saveEditableContentToServer, uploadAdminImage } from "../services/editableContent";
@@ -55,6 +56,7 @@ export function AdminPage({ content }) {
   const [uploadingImageId, setUploadingImageId] = useState("");
   const dirty = JSON.stringify(draftContent) !== JSON.stringify(content);
   const busy = isSaving || Boolean(uploadingImageId);
+  useScrollReveal(inbox ? panel : null, draftContent.ministryEvents.length + draftContent.testimonyStories.length);
 
   useEffect(() => {
     let active = true;
@@ -151,7 +153,7 @@ export function AdminPage({ content }) {
       const nextEvent = {
         capacity: "",
         cropX: 50,
-        cropY: 18,
+        cropY: 50,
         date: "Upcoming",
         description: "",
         image: current.siteImages.hero,
@@ -215,7 +217,7 @@ export function AdminPage({ content }) {
         ...current.testimonyStories,
         {
           cropX: 50,
-          cropY: 18,
+          cropY: 50,
           date: new Date().getFullYear().toString(),
           headline: "New testimony",
           image: "",
@@ -477,14 +479,16 @@ export function AdminPage({ content }) {
                     onCropChange={(field, value) => handleEventChange(index, field, value)}
                     onUpload={(file) => handleImageUpload(`event-image-${event.slug}`, file, (imageUrl) => handleEventChange(index, "image", imageUrl))}
                   />
-                  <AdminField label="Registration link" value={event.link || ""} onChange={(value) => handleEventChange(index, "link", value)} />
-                  <AdminField label="Meeting passcode (public)" value={event.password || ""} onChange={(value) => handleEventChange(index, "password", value)} />
-                  <AdminField label="Capacity" value={String(event.capacity || "")} onChange={(value) => handleEventChange(index, "capacity", Number(value) || "")} />
+                  <div className="grid gap-4">
+                    <AdminField label="Registration link" value={event.link || ""} onChange={(value) => handleEventChange(index, "link", value)} />
+                    <AdminField label="Meeting passcode (public)" value={event.password || ""} onChange={(value) => handleEventChange(index, "password", value)} />
+                    <AdminField label="Capacity" value={String(event.capacity || "")} onChange={(value) => handleEventChange(index, "capacity", Number(value) || "")} />
+                    <label className="grid gap-2 text-[14px] font-semibold">
+                      Description
+                      <textarea className="form-field h-[120px] resize-none py-4" value={event.description} onChange={(inputEvent) => handleEventChange(index, "description", inputEvent.target.value)} />
+                    </label>
+                  </div>
                 </div>
-                <label className="mt-4 grid gap-2 text-[14px] font-semibold">
-                  Description
-                  <textarea className="form-field h-[120px] resize-none py-4" value={event.description} onChange={(inputEvent) => handleEventChange(index, "description", inputEvent.target.value)} />
-                </label>
               </article>
             ))}
           </div>
@@ -524,13 +528,17 @@ function AdminField({ label, onChange, value }) {
   );
 }
 
-function AdminImageUpload({ cropX = 50, cropY = 18, id, imageUrl, isUploading, label, onCropChange, onUpload }) {
+function AdminImageUpload({ cropX = 50, cropY = 50, id, imageUrl, isUploading, label, onCropChange, onUpload }) {
+  const [axis, setAxis] = useState("");
+  const horizontal = axis === "cropX";
+  const position = horizontal ? cropX : cropY;
+
   return (
-    <div className="grid gap-3 text-[14px] font-semibold">
-      <span>{label}</span>
-      <div className="overflow-hidden rounded-lg border border-black/10 bg-softBg">
-        {imageUrl ? <OptimizedImage src={imageUrl} alt="" className="h-[180px] w-full object-cover" style={{ objectPosition: `${cropX}% ${cropY}%` }} width="360" height="180" /> : <p className="p-6">No picture</p>}
+    <div className="photo-editor grid gap-3 text-[14px] font-semibold">
+      <div className="flex items-center justify-between gap-2">
+        <span>{label}</span><span className="text-xs text-black/60">3:4</span>
       </div>
+      <Photo item={{ image: imageUrl, cropX, cropY }} label={label} onAxisChange={setAxis} />
       <label className="inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-lg border-2 border-purplePrimary bg-white px-4 text-center text-purplePrimary transition hover:bg-purplePrimary hover:text-white">
         {isUploading ? "Uploading..." : "Choose Picture"}
         <input
@@ -545,17 +553,11 @@ function AdminImageUpload({ cropX = 50, cropY = 18, id, imageUrl, isUploading, l
           }}
         />
       </label>
-      {onCropChange && (
-        <div className="grid gap-3 rounded-lg bg-softBg p-4">
-          <label className="grid gap-2 text-[13px] font-semibold">
-            Horizontal crop: {cropX}%
-            <input type="range" min="0" max="100" value={cropX} onChange={(event) => onCropChange("cropX", Number(event.target.value))} />
-          </label>
-          <label className="grid gap-2 text-[13px] font-semibold">
-            Vertical crop: {cropY}%
-            <input type="range" min="0" max="100" value={cropY} onChange={(event) => onCropChange("cropY", Number(event.target.value))} />
-          </label>
-        </div>
+      {imageUrl && axis && (
+        <label className="grid gap-2 rounded-lg bg-softBg p-4 text-[13px] font-semibold">
+          {horizontal ? "Horizontal" : "Vertical"} position: {position}%
+          <input type="range" min="0" max="100" value={position} onChange={(event) => onCropChange(axis, Number(event.target.value))} />
+        </label>
       )}
       <p className="text-[12px] font-medium leading-5 text-black/55">JPG, PNG, or WebP under 5 MB.</p>
     </div>

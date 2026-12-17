@@ -7,24 +7,24 @@ const ADMIN_TOKEN_KEY = "cw_admin_token";
 export const defaultEditableContent = {
   siteImages,
   siteImageCrops: {
-    welcome: { cropX: 50, cropY: 18 },
-    hero: { cropX: 50, cropY: 18 },
-    foundationHero: { cropX: 50, cropY: 18 },
+    welcome: { cropX: 50, cropY: 50 },
+    hero: { cropX: 50, cropY: 50 },
+    foundationHero: { cropX: 50, cropY: 50 },
   },
   ministryEvents: ministryEvents.map((event) => ({
     ...event,
     cropX: 50,
-    cropY: 18,
+    cropY: 50,
   })),
   leadershipProfiles: leadershipProfiles.map((profile) => ({
     ...profile,
     cropX: 50,
-    cropY: 18,
+    cropY: 50,
   })),
   testimonyStories: testimonyStories.map((testimony) => ({
     ...testimony,
     cropX: 50,
-    cropY: 18,
+    cropY: 50,
   })),
   settings: {
     featuredEventSlug: "revival-night",
@@ -197,7 +197,7 @@ function normalizeTestimonies(testimonies) {
   }));
 }
 
-function normalizeCrop(crop = {}, fallback = { cropX: 50, cropY: 18 }) {
+function normalizeCrop(crop = {}, fallback = { cropX: 50, cropY: 50 }) {
   return {
     cropX: clampCrop(crop.cropX ?? fallback.cropX),
     cropY: clampCrop(crop.cropY ?? fallback.cropY),

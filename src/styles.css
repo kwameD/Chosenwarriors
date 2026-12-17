@@ -25,6 +25,30 @@ a, button { transition: color .23s, background-color .23s, border-color .23s, tr
 a:focus-visible, button:focus-visible, label:has(input[type=file]:focus-visible) { outline: 3px solid #c28d51; outline-offset: 4px; }
 button:disabled { opacity: .55; cursor: not-allowed; }
 ::selection { background: #e6c296; color: #181012; }
+.photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  background: #f4f1ed;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.photo:has(img)::before {
+  content: "";
+  position: absolute;
+  inset: -55px;
+  background: var(--artwork) center / cover;
+  filter: blur(22px);
+}
+.photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .skip-link { position: fixed; z-index: 100; top: -80px; background: white; padding: 12px; }
 .skip-link:focus { top: 12px; left: 12px; }
 
@@ -163,6 +187,18 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 }
 @media (max-width: 360px) {
   .nav-action { display: none; }
+}
+@keyframes scroll-reveal {
+  from { opacity: 0; transform: translateY(24px) scale(var(--reveal-scale, .985)); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  html:has(#main) { scroll-behavior: smooth; }
+  .photo { --reveal-scale: .955; }
+  [data-reveal-state="waiting"]:not(:focus-within, :focus-visible > *) { opacity: 0; }
+  [data-reveal-state="entering"]:not(:focus-within, :focus-visible > *) {
+    animation: scroll-reveal .76s cubic-bezier(.2,.7,.2,1) var(--reveal-delay, 0ms) backwards;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

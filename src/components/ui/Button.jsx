@@ -8,9 +8,10 @@ const variants = {
   outline: "btn-outline",
 };
 
-export function Button({ href, children, variant = "primary", className = "" }) {
+export function Button({ href, children, variant = "primary", className = "", ...props }) {
   return (
     <a
+      {...props}
       href={href}
       className={`btn ${variants[variant]} ${className}`}
       {...getExternalLinkProps(href)}

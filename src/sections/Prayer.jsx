@@ -38,7 +38,7 @@ export function Prayer() {
 
   return (
     <section id="prayer" className="section bg-white fade-section">
-      <div className="container-custom">
+      <div className="container-custom" data-reveal-group>
         <SectionHeader
           title="We will stand in prayer with you."
           subtitle="Share your request with care and clarity. It will be sent directly to the ministry team."

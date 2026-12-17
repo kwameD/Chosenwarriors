@@ -1,6 +1,8 @@
 import { useState, useRef } from "react";
 import { ArrowLeft, ArrowRight, Play, X } from "lucide-react";
 import { Button } from "../components/ui/Button";
+import { Photo } from "../components/ui/Photo";
+import { siteImages as backdrops } from "../content/siteContent";
 import { sermonId } from "../../infra/lambda/email-handler/sermon.mjs";
 
 export function SermonPlayer({ address, autoplay = false }) {
@@ -23,29 +25,30 @@ export function Hero({ content }) {
     {
       title: "Chosen", accent: "Warriors", eyebrow: "A generation set apart",
       text: "Raising revivalists through prayer, the\u00a0Word, and fasting.",
-      image: siteImages.welcome, crop: siteImageCrops.welcome,
+      backdrop: backdrops.welcome, image: siteImages.welcome, crop: siteImageCrops.welcome,
       action: "Join the Family", href: settings.whatsapp,
     },
     {
       title: "Pray", accent: "Together", eyebrow: "Gather in faith",
       text: "Start your day in prayer with our community, wherever you are.",
-      image: "/ministry-gathering.jpg", action: "Our Gatherings", href: "#events",
+      backdrop: "/ministry-gathering.jpg", action: "Our Gatherings", href: "#events",
     },
     {
       title: "Chosen", accent: "to Rescue", eyebrow: "Our foundation",
       text: "Walk alongside children and families through mentorship, prayer, and practical care.",
-      image: siteImages.foundationHero, crop: siteImageCrops.foundationHero,
+      backdrop: backdrops.foundationHero, image: siteImages.foundationHero, crop: siteImageCrops.foundationHero,
       action: "Our Outreach", href: "#foundation",
     },
   ];
   const slide = slides[index];
+  const hasUpload = slide.image && slide.image !== slide.backdrop;
   const change = (step) => setIndex((index + step + slides.length) % slides.length);
   return (
-    <section id="home" className={"home-hero slide-" + index} aria-label="Ministry highlights">
-      <img key={slide.image} src={slide.image} alt="" fetchPriority="high" className="hero-art"
-        style={slide.crop && { "--x": slide.crop.cropX + "%", "--y": slide.crop.cropY + "%" }} />
+    <section id="home" className={"home-hero slide-" + index + (hasUpload ? " has-upload" : "")} aria-label="Ministry highlights">
+      <img key={slide.backdrop} src={slide.backdrop} alt="" fetchPriority="high" className="hero-art" />
       <div className="hero-shade" />
       <div className="container-custom relative">
+        {hasUpload && <Photo item={{ image: slide.image, ...slide.crop }} eager />}
         <div className="hero-copy" aria-live="polite" aria-atomic="true">
           <p className="eyebrow">{slide.eyebrow}</p>
           <h1>{slide.title} <em>{slide.accent}</em></h1>
